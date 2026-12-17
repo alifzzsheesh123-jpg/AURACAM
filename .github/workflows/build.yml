@@ -1,22 +1,31 @@
 name: Build AURACAM
-on: [push, workflow_dispatch]
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
       - name: Siapkan proyek
         id: proyek
         run: |
           find . -iname '*.zip' -not -path './.git/*' -print0 | while IFS= read -r -d '' z; do
             unzip -o "$z" -d "$(dirname "$z")" -x '.github/*'
           done
-          f=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+
+          f=$(find . -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' \) -not -path './.git/*' | head -n 1)
           if [ -z "$f" ]; then
             echo "::error::AURACAM.zip belum ada di repo. Upload dulu ZIP-nya."
             ls -laR . -I .git
             exit 1
           fi
+
           echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
 
       - name: Patch Gradle duplicate classes
@@ -39,16 +48,29 @@ jobs:
             fi
           done
 
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.7' }
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
       - name: Build APK
         run: gradle assembleDebug --stacktrace
         working-directory: ${{ steps.proyek.outputs.dir }}
-      - uses: actions/upload-artifact@v4
+
+      - name: Cek hasil APK
+        run: |
+          find "${{ steps.proyek.outputs.dir }}" -name "*.apk" -print
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
         with:
           name: AURACAM-APK
-          path: '**/outputs/apk/debug/*.apk'
+          path: ${{ steps.proyek.outputs.dir }}/**/outputs/apk/debug/*.apk
           if-no-files-found: error
           
