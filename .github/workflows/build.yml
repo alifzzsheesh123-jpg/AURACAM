@@ -11,7 +11,7 @@ jobs:
           find . -iname '*.zip' -not -path './.git/*' -print0 | while IFS= read -r -d '' z; do
             unzip -o "$z" -d "$(dirname "$z")" -x '.github/*'
           done
-          f=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          f=$(find . -name settings.gradle -o -name settings.gradle.kts | grep -v '^\./\.git/' | head -n 1)
           if [ -z "$f" ]; then
             echo "::error::AURACAM.zip belum ada di repo. Upload dulu ZIP-nya."
             ls -laR . -I .git
@@ -19,9 +19,12 @@ jobs:
           fi
           echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.7' }
+        with:
+          gradle-version: '8.7'
       - name: Build APK
         run: gradle assembleDebug --stacktrace
         working-directory: ${{ steps.proyek.outputs.dir }}
