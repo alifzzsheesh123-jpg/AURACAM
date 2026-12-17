@@ -5,15 +5,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Ekstrak ZIP jika ada
-        run: if [ -f AURACAM.zip ]; then unzip -o AURACAM.zip -x '.github/*'; fi
+      - name: Siapkan proyek
+        id: proyek
+        run: |
+          find . -iname '*.zip' -not -path './.git/*' -print0 | while IFS= read -r -d '' z; do
+            unzip -o "$z" -d "$(dirname "$z")" -x '.github/*'
+          done
+          f=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$f" ]; then
+            echo "::error::AURACAM.zip belum ada di repo. Upload dulu ZIP-nya."
+            ls -laR . -I .git
+            exit 1
+          fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - run: gradle assembleDebug --stacktrace
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
+        working-directory: ${{ steps.proyek.outputs.dir }}
       - uses: actions/upload-artifact@v4
         with:
           name: AURACAM-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: '**/outputs/apk/debug/*.apk'
           if-no-files-found: error
+          
